@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pupper Paint Shop</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐶</text></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐶</text></svg>" />
+    <meta name="description" content="Design your Pupper robot's colors in 3D — real filament colors, shareable designs." />
+    <!-- Link previews (iMessage, Slack, etc.)
+         SITE URL: og:url/og:image must be ABSOLUTE — update both when this
+         moves from GitHub Pages to beepboopbeep.org. -->
+    <meta property="og:title" content="Pupper Paint Shop" />
+    <meta property="og:description" content="Design your Pupper robot's colors in 3D — real filament colors, shareable designs." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://stuartbowers.github.io/pupper-color/" />
+    <meta property="og:image" content="https://stuartbowers.github.io/pupper-color/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --panel-bg: rgba(20, 23, 28, 0.92);
+        --panel-border: rgba(255, 255, 255, 0.08);
+        --text: #e8eaef;
+        --text-dim: #9aa1ad;
+        --accent: #f2c11e;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      button, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; overflow: hidden; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #14161a;
+        color: var(--text);
+      }
+      #app { position: fixed; inset: 0; }
+      #app canvas { display: block; }
+
+      #panel {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        width: 300px;
+        max-height: calc(100% - 32px);
+        overflow-y: auto;
+        background: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 18px;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      #panel h1 { font-size: 18px; margin-bottom: 2px; }
+      #panel .sub { font-size: 12px; color: var(--text-dim); margin-bottom: 14px; }
+
+      .section-label {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--text-dim);
+        margin: 14px 0 8px;
+      }
+
+      #regions { display: flex; flex-direction: column; gap: 6px; }
+      .region-btn {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        font-size: 13px;
+        cursor: pointer;
+        text-align: left;
+      }
+      .region-btn:hover { background: rgba(255, 255, 255, 0.09); }
+      .region-btn.active {
+        border-color: var(--accent);
+        background: rgba(242, 193, 30, 0.1);
+      }
+      .region-swatch {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        flex-shrink: 0;
+      }
+      .region-name { flex: 1; }
+
+      .palette {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 6px;
+      }
+      .swatch {
+        aspect-ratio: 1;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        cursor: pointer;
+        padding: 0;
+      }
+      .swatch:hover { transform: scale(1.12); }
+      .swatch.selected { outline: 2px solid #fff; outline-offset: 1px; }
+
+      #presets { display: flex; flex-wrap: wrap; gap: 8px; }
+      .preset-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: var(--text-dim);
+        font-size: 10px;
+        width: 60px;
+      }
+      .preset-btn:hover { color: var(--text); }
+      .preset-chip {
+        width: 44px;
+        height: 26px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        overflow: hidden;
+        display: flex;
+      }
+      .preset-chip span { flex: 1; }
+
+      #share-open {
+        width: 100%;
+        margin-top: 10px;
+        padding: 11px 0;
+        border-radius: 10px;
+        border: none;
+        background: var(--accent);
+        color: #14161a;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #share-open:hover { filter: brightness(1.06); }
+
+      #share-modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(8, 10, 13, 0.7);
+        z-index: 20;
+        padding: 16px;
+      }
+      #share-modal.open { display: flex; }
+      #share-card {
+        background: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 16px;
+        width: min(440px, 100%);
+        max-height: calc(100% - 32px);
+        overflow-y: auto;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      #share-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+        font-size: 15px;
+      }
+      #share-close {
+        background: none;
+        border: none;
+        color: var(--text-dim);
+        font-size: 16px;
+        cursor: pointer;
+        padding: 4px 8px;
+      }
+      #share-close:hover { color: var(--text); }
+      #share-preview {
+        width: 100%;
+        border-radius: 10px;
+        display: block;
+        background: #fff;
+      }
+      #share-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      #share-buttons button {
+        padding: 10px 0;
+        border-radius: 10px;
+        border: 1px solid var(--panel-border);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      #share-buttons button:hover { background: rgba(255, 255, 255, 0.12); }
+      #share-buttons #share-native {
+        grid-column: 1 / -1;
+        background: var(--accent);
+        color: #14161a;
+        font-weight: 700;
+        border: none;
+      }
+      #share-tip {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--text-dim);
+        text-align: center;
+      }
+
+      #actions { display: flex; gap: 8px; margin-top: 16px; }
+      #actions button {
+        flex: 1;
+        padding: 9px 0;
+        border-radius: 10px;
+        border: 1px solid var(--panel-border);
+        background: rgba(255, 255, 255, 0.06);
+        color: var(--text);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      #actions button:hover { background: rgba(255, 255, 255, 0.12); }
+
+      #hint {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        font-size: 12px;
+        color: var(--text-dim);
+        background: var(--panel-bg);
+        border: 1px solid var(--panel-border);
+        padding: 7px 14px;
+        border-radius: 999px;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 10px;
+        background: #14161a;
+        z-index: 10;
+        transition: opacity 0.4s;
+      }
+      #loading.done { opacity: 0; pointer-events: none; }
+      .spinner {
+        width: 34px;
+        height: 34px;
+        border: 3px solid rgba(255, 255, 255, 0.15);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      #loading p { font-size: 13px; color: var(--text-dim); }
+
+      @media (max-width: 860px) {
+        #panel {
+          top: auto;
+          bottom: 0;
+          left: 0;
+          right: 0;
+          width: 100%;
+          max-height: 48%;
+          border-radius: 16px 16px 0 0;
+          padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+        }
+        #panel h1 { font-size: 15px; }
+        #panel .sub { margin-bottom: 8px; }
+        .section-label { margin: 10px 0 6px; }
+        /* Parts become a horizontally scrollable chip strip */
+        #regions {
+          flex-direction: row;
+          overflow-x: auto;
+          gap: 6px;
+          scrollbar-width: none;
+          padding-bottom: 2px;
+        }
+        #regions::-webkit-scrollbar { display: none; }
+        .region-btn { flex: 0 0 auto; padding: 7px 10px; }
+        .region-name { white-space: nowrap; font-size: 12px; }
+        .region-swatch { width: 18px; height: 18px; }
+        /* Fixed-size swatches — the 8-col grid grows comically large otherwise */
+        .palette { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swatch { width: 38px; height: 38px; aspect-ratio: auto; }
+        /* Kits scroll sideways too */
+        #presets {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          scrollbar-width: none;
+          padding-bottom: 2px;
+        }
+        #presets::-webkit-scrollbar { display: none; }
+        .preset-btn { flex: 0 0 auto; width: 54px; }
+        #actions { margin-top: 10px; }
+        #actions button { padding: 8px 0; font-size: 12px; }
+        #hint { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="panel">
+      <h1>🐶 Pupper Paint Shop</h1>
+      <div class="sub">Real 3D-printable filament colors</div>
+
+      <div class="section-label">Parts — click one, or click the robot</div>
+      <div id="regions"></div>
+
+      <div class="section-label">PETG Basic</div>
+      <div id="palette" class="palette"></div>
+      <div class="section-label">PETG Translucent</div>
+      <div id="palette-translucent" class="palette"></div>
+      <div class="section-label">Kits</div>
+      <div id="presets"></div>
+
+      <div id="actions">
+        <button id="shuffle" title="Random colors">🎲 Shuffle</button>
+        <button id="reset" title="Back to Classic">↺ Reset</button>
+        <button id="snap" title="Download a picture">📸 Photo</button>
+      </div>
+      <button id="share-open">🐾 Share my Pupper</button>
+    </div>
+    <div id="hint">Drag to orbit · scroll to zoom · click a part to select it</div>
+
+    <!-- Build-sheet share modal -->
+    <div id="share-modal">
+      <div id="share-card">
+        <div id="share-head">
+          <strong>Your build sheet</strong>
+          <button id="share-close" title="Close">✕</button>
+        </div>
+        <img id="share-preview" alt="My Pupper build sheet" />
+        <div id="share-buttons">
+          <button id="share-native">📲 Share…</button>
+          <button id="share-download">⬇️ Save image</button>
+          <button id="share-link">🔗 Copy link</button>
+          <button id="share-x">𝕏 Post</button>
+          <button id="share-email">✉️ Email</button>
+        </div>
+        <div id="share-tip">Tip: tag <strong>beepboopbeep</strong> so we can see your design!</div>
+      </div>
+    </div>
+    <div id="loading"><div class="spinner"></div><p>Fetching your Pupper…</p></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
